@@ -1,0 +1,3711 @@
+openapi: 3.0.3
+info:
+  title: CCT DataBridge API
+  version: 0.1.0
+  description: Public API (/api/v1, JWT) for the console and internal API (/internal/v1,
+    service token) for databridge-jobs.
+paths:
+  /api/v1/approvals/:
+    get:
+      operationId: approvals_list
+      description: Checked batches waiting for a decision, newest first.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - approvals
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedBatchList'
+          description: ''
+  /api/v1/approvals/{id}/:
+    get:
+      operationId: approvals_retrieve
+      description: |-
+        GET: what the approver sees of one batch, with a masked sample. POST: the decision.
+
+        APPROVE needs another person than the one who sent the batch (403) and households unchanged since the checks
+        (409). RETURN needs a route (WRONG_FILE or BAD_VALUES) and a reason, and is final for the batch. A batch that is
+        no longer awaiting approval gives 409, so a second click does nothing.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - approvals
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApprovalView'
+          description: ''
+    post:
+      operationId: approvals_create
+      description: |-
+        GET: what the approver sees of one batch, with a masked sample. POST: the decision.
+
+        APPROVE needs another person than the one who sent the batch (403) and households unchanged since the checks
+        (409). RETURN needs a route (WRONG_FILE or BAD_VALUES) and a reason, and is final for the batch. A batch that is
+        no longer awaiting approval gives 409, so a second click does nothing.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - approvals
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecisionRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DecisionRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DecisionRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DecisionResult'
+          description: ''
+        '403':
+          description: You sent this batch
+        '409':
+          description: Already decided, nothing to load, or the households changed
+  /api/v1/audit/:
+    get:
+      operationId: audit_list
+      description: The audit log, newest first. Filter with ?action=, ?target_id=,
+        ?actor=.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - audit
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAuditEntryList'
+          description: ''
+  /api/v1/auth/login/:
+    post:
+      operationId: auth_login_create
+      description: Sign in. Every attempt is audited; the password is never logged.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+          description: ''
+  /api/v1/auth/logout/:
+    post:
+      operationId: auth_logout_create
+      description: Records the sign-out. Tokens are short-lived; the console drops
+        them.
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/auth/me/:
+    get:
+      operationId: auth_me_retrieve
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+  /api/v1/auth/refresh/:
+    post:
+      operationId: auth_refresh_create
+      description: |-
+        Takes a refresh type JSON web token and returns an access type JSON web
+        token if the refresh token is valid.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenRefresh'
+          description: ''
+  /api/v1/batches/:
+    get:
+      operationId: batches_list
+      description: Batches, newest first. Filter with ?status=. Connection-test batches
+        are left out.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - batches
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedBatchList'
+          description: ''
+  /api/v1/batches/{id}/:
+    get:
+      operationId: batches_retrieve
+      description: 'One batch: stage counts, the stage timeline and the reject reasons
+        grouped by rule.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - batches
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchDetail'
+          description: ''
+  /api/v1/batches/{id}/events/:
+    get:
+      operationId: batches_events_list
+      description: The batch timeline, newest first.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - batches
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedBatchEventList'
+          description: ''
+  /api/v1/batches/{id}/rejects.xlsx:
+    get:
+      operationId: batches_rejects.xlsx_retrieve
+      description: The held rows of a batch as XLSX, in the template layout, with
+        the reason per row.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - batches
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+          description: ''
+  /api/v1/batches/{id}/start/:
+    post:
+      operationId: batches_start_create
+      description: Start cct_ingest again for a received batch whose start did not
+        reach the jobs engine. Never starts a second run.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - batches
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StartResult'
+          description: ''
+  /api/v1/batches/{id}/start-load/:
+    post:
+      operationId: batches_start_load_create
+      description: |-
+        Hand cct_load to Airflow again for an approved batch whose trigger did not get through. Never starts a second
+        run: the run ID is cct_load__<batch_id>.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - batches
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StartResult'
+          description: ''
+  /api/v1/deliveries/:
+    get:
+      operationId: deliveries_list
+      description: 'Send History: every message to a destination, newest first. Filter
+        with ?batch= and ?status=.'
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - deliveries
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedDeliveryList'
+          description: ''
+  /api/v1/deliveries/{id}/:
+    get:
+      operationId: deliveries_retrieve
+      description: One message with every attempt. The payload is never returned.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - deliveries
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryDetail'
+          description: ''
+  /api/v1/deliveries/{id}/mark-received/:
+    post:
+      operationId: deliveries_mark_received_create
+      description: 'Mark as received: the NSIPA Registry confirmed it has the households
+        of a message awaiting confirmation.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - deliveries
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarkReceivedRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MarkReceivedRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MarkReceivedRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryActionResult'
+          description: ''
+  /api/v1/deliveries/{id}/send-again/:
+    post:
+      operationId: deliveries_send_again_create
+      description: |-
+        Send again manually: for a message awaiting confirmation (after checking the NSIPA Registry did not receive
+        it) or not sent. The jobs engine sends it once more, with the same message ID.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - deliveries
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendAgainRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SendAgainRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SendAgainRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryActionResult'
+          description: ''
+  /api/v1/destinations/:
+    get:
+      operationId: destinations_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - destinations
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedDestinationList'
+          description: ''
+    post:
+      operationId: destinations_create
+      tags:
+      - destinations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DestinationRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DestinationRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DestinationRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Destination'
+          description: ''
+  /api/v1/destinations/{id}/:
+    get:
+      operationId: destinations_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - destinations
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Destination'
+          description: ''
+    patch:
+      operationId: destinations_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - destinations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedDestinationRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedDestinationRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedDestinationRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Destination'
+          description: ''
+  /api/v1/health/:
+    get:
+      operationId: health_retrieve
+      description: Liveness and database check for the load balancer and compose healthcheck.
+        No data returned.
+      tags:
+      - health
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+          description: ''
+  /api/v1/mappings/:
+    get:
+      operationId: mappings_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - mappings
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMappingSummaryList'
+          description: ''
+  /api/v1/mappings/{id}/:
+    get:
+      operationId: mappings_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - mappings
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Mapping'
+          description: ''
+  /api/v1/settings/:
+    get:
+      operationId: settings_list
+      tags:
+      - settings
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Setting'
+          description: ''
+  /api/v1/settings/{key}/:
+    get:
+      operationId: settings_retrieve
+      parameters:
+      - in: path
+        name: key
+        schema:
+          type: string
+        required: true
+      tags:
+      - settings
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Setting'
+          description: ''
+    patch:
+      operationId: settings_partial_update
+      parameters:
+      - in: path
+        name: key
+        schema:
+          type: string
+        required: true
+      tags:
+      - settings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedSettingChangeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedSettingChangeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedSettingChangeRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Setting'
+          description: ''
+  /api/v1/sources/:
+    get:
+      operationId: sources_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - sources
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedSourceList'
+          description: ''
+    post:
+      operationId: sources_create
+      tags:
+      - sources
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SourceRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SourceRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SourceRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Source'
+          description: ''
+  /api/v1/sources/{code}/samples/{kind}.xlsx:
+    get:
+      operationId: sources_samples_.xlsx_retrieve
+      description: |-
+        A sample file for a source, built from its published mapping: template, valid, duplicates, schema-mismatch or
+        malicious. All people in it are synthetic.
+      parameters:
+      - in: path
+        name: code
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: kind
+        schema:
+          type: string
+        required: true
+      tags:
+      - sources
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+          description: ''
+  /api/v1/sources/{id}/:
+    get:
+      operationId: sources_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - sources
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Source'
+          description: ''
+    patch:
+      operationId: sources_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - sources
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedSourceRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedSourceRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedSourceRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Source'
+          description: ''
+  /api/v1/uploads/:
+    post:
+      operationId: uploads_create
+      description: |-
+        Upload a CSV or XLSX file for a source. The file is checked and stored, a batch is created and cct_ingest is
+        started. A file that matches an earlier upload, or fails the checks, is recorded as a stopped batch.
+      tags:
+      - uploads
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UploadRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadResult'
+          description: ''
+        '400':
+          description: Refused
+        '413':
+          description: File too large
+        '422':
+          description: The batch it corrects was not found or is from another source
+  /internal/v1/batches/{id}/:
+    get:
+      operationId: internal_batches_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - internal
+      security:
+      - serviceToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InternalBatch'
+          description: ''
+  /internal/v1/batches/{id}/batch-hash/:
+    get:
+      operationId: internal_batches_batch_hash_retrieve
+      description: |-
+        The batch hash stored when the batch was checked, and the hash of what is staged now. cct_load checks
+        `matches` before it sends anything.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - internal
+      security:
+      - serviceToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchHash'
+          description: ''
+  /internal/v1/batches/{id}/checkpoints/{step}/:
+    get:
+      operationId: internal_batches_checkpoints_retrieve
+      description: Read or save the last chunk done for one batch and step.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: step
+        schema:
+          type: string
+        required: true
+      tags:
+      - internal
+      security:
+      - serviceToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Checkpoint'
+          description: ''
+    put:
+      operationId: internal_batches_checkpoints_update
+      description: Read or save the last chunk done for one batch and step.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: step
+        schema:
+          type: string
+        required: true
+      tags:
+      - internal
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckpointRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CheckpointRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CheckpointRequest'
+      security:
+      - serviceToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Checkpoint'
+          description: ''
+  /internal/v1/batches/{id}/deliveries/:
+    get:
+      operationId: internal_batches_deliveries_list
+      description: '?light=true: id, seq, status and counts only (no households),
+        for batches with thousands of messages.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: light
+        schema:
+          type: boolean
+          default: false
+      - in: query
+        name: status
+        schema:
+          type: string
+      tags:
+      - internal
+      security:
+      - serviceToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InternalDelivery'
+          description: ''
+    put:
+      operationId: internal_batches_deliveries_update
+      description: Store a page of packed deliveries (any number of pages); returns
+        that page as stored.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - internal
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InternalDeliveryStoreRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InternalDeliveryStoreRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InternalDeliveryStoreRequest'
+        required: true
+      security:
+      - serviceToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InternalDelivery'
+          description: ''
+  /internal/v1/batches/{id}/deliveries/summary/:
+    get:
+      operationId: internal_batches_deliveries_summary_retrieve
+      description: 'Counts for reconciliation: deliveries and people by status, and
+        the deliveries not received.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - internal
+      security:
+      - serviceToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+          description: ''
+  /internal/v1/batches/{id}/mapping/:
+    get:
+      operationId: internal_batches_mapping_retrieve
+      description: The mapping version this batch was received with (not necessarily
+        the latest).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - internal
+      security:
+      - serviceToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Mapping'
+          description: ''
+  /internal/v1/batches/{id}/purged/:
+    post:
+      operationId: internal_batches_purged_create
+      description: 'The jobs engine removed one store''s rows of an ended batch. Safe
+        to repeat: the first report is kept.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - internal
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/_PurgedRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/_PurgedRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/_PurgedRequest'
+        required: true
+      security:
+      - serviceToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+          description: ''
+  /internal/v1/batches/{id}/stage-report/:
+    post:
+      operationId: internal_batches_stage_report_create
+      description: Report stage counts without changing the status (progress while
+        a step runs).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - internal
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                stage:
+                  type: string
+                counts:
+                  type: object
+              required:
+              - stage
+              - counts
+      security:
+      - serviceToken: []
+      responses:
+        '204':
+          description: No response body
+  /internal/v1/batches/{id}/status/:
+    post:
+      operationId: internal_batches_status_create
+      description: Change a batch status. 409 if the transition table does not allow
+        it; the current status is a no-op.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - internal
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatusChangeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StatusChangeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StatusChangeRequest'
+        required: true
+      security:
+      - serviceToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatusChangeResult'
+          description: ''
+  /internal/v1/deliveries/{delivery_id}/:
+    get:
+      operationId: internal_deliveries_retrieve
+      parameters:
+      - in: path
+        name: delivery_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - internal
+      security:
+      - serviceToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InternalDelivery'
+          description: ''
+  /internal/v1/deliveries/{delivery_id}/attempt-result/:
+    post:
+      operationId: internal_deliveries_attempt_result_create
+      description: The answer to the attempt in progress, classified by the connector.
+      parameters:
+      - in: path
+        name: delivery_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - internal
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InternalAttemptResultRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InternalAttemptResultRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InternalAttemptResultRequest'
+        required: true
+      security:
+      - serviceToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InternalDelivery'
+          description: ''
+  /internal/v1/deliveries/{delivery_id}/attempt-start/:
+    post:
+      operationId: internal_deliveries_attempt_start_create
+      description: Record that an attempt is about to leave (SENDING). 409 unless
+        the delivery may be sent now.
+      parameters:
+      - in: path
+        name: delivery_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - internal
+      security:
+      - serviceToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InternalDelivery'
+          description: ''
+  /internal/v1/deliveries/{delivery_id}/close/:
+    post:
+      operationId: internal_deliveries_close_create
+      description: 'The send step ended: SENDING becomes CONFIRMATION_PENDING, never-attempted
+        becomes DELIVERY_FAILED.'
+      parameters:
+      - in: path
+        name: delivery_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - internal
+      security:
+      - serviceToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InternalDelivery'
+          description: ''
+  /internal/v1/deliveries/auto-retry/:
+    post:
+      operationId: internal_deliveries_auto_retry_create
+      description: |-
+        Queue (RESEND_REQUESTED) the DELIVERY_FAILED deliveries that never reached the destination, at most
+        max_rounds times each. Never touches CONFIRMATION_PENDING or a configuration fault.
+      tags:
+      - internal
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/_AutoRetryRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/_AutoRetryRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/_AutoRetryRequest'
+        required: true
+      security:
+      - serviceToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+          description: ''
+  /internal/v1/destinations/:
+    get:
+      operationId: internal_destinations_list
+      tags:
+      - internal
+      security:
+      - serviceToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Destination'
+          description: ''
+  /internal/v1/job-runs/{run_id}/:
+    get:
+      operationId: internal_job_runs_retrieve
+      description: Read or update the state of one DAG run (by run_id).
+      parameters:
+      - in: path
+        name: run_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - internal
+      security:
+      - serviceToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobRun'
+          description: ''
+    patch:
+      operationId: internal_job_runs_partial_update
+      description: Read or update the state of one DAG run (by run_id).
+      parameters:
+      - in: path
+        name: run_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - internal
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedJobRunUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedJobRunUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedJobRunUpdateRequest'
+      security:
+      - serviceToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobRun'
+          description: ''
+  /internal/v1/load-triggers/reconcile/:
+    post:
+      operationId: internal_load_triggers_reconcile_create
+      description: |-
+        Hand cct_load to Airflow for approved batches whose trigger never got through (called every few minutes by
+        cct_trigger_reconciler). Never starts a second run: the run ID is cct_load__<batch_id>.
+      tags:
+      - internal
+      security:
+      - serviceToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReconcileResult'
+          description: ''
+  /internal/v1/retention/due/:
+    get:
+      operationId: internal_retention_due_retrieve
+      description: |-
+        Batches whose landing, rejects or staging rows are due for removal (ended at least N days ago, N from the
+        retention settings, not purged yet). control and loaded are never listed.
+      parameters:
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          maximum: 10000
+          minimum: 1
+          default: 100
+      tags:
+      - internal
+      security:
+      - serviceToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+          description: ''
+  /internal/v1/retention/files/:
+    post:
+      operationId: internal_retention_files_create
+      description: Delete the stored files that are due (only the backend writes the
+        file store).
+      tags:
+      - internal
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/_LimitRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/_LimitRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/_LimitRequest'
+      security:
+      - serviceToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+          description: ''
+  /internal/v1/settings/:
+    get:
+      operationId: internal_settings_retrieve
+      tags:
+      - internal
+      security:
+      - serviceToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+          description: ''
+  /internal/v1/sources/{code}/mapping/:
+    get:
+      operationId: internal_sources_mapping_retrieve
+      description: The published mapping of a source (by code).
+      parameters:
+      - in: path
+        name: code
+        schema:
+          type: string
+        required: true
+      tags:
+      - internal
+      security:
+      - serviceToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Mapping'
+          description: ''
+components:
+  schemas:
+    ApprovalView:
+      type: object
+      description: 'What the approver sees: the batch and its file, counts, reasons
+        and a masked sample of people.'
+      properties:
+        batch:
+          $ref: '#/components/schemas/Batch'
+        counts:
+          type: object
+          additionalProperties: {}
+        reject_reasons:
+          type: array
+          items:
+            $ref: '#/components/schemas/RejectReason'
+        sample_columns:
+          type: array
+          items:
+            $ref: '#/components/schemas/SampleColumn'
+        sample:
+          type: array
+          items:
+            $ref: '#/components/schemas/SampleRow'
+        is_uploader:
+          type: boolean
+          description: The current user sent this batch, so cannot decide it.
+        can_decide:
+          type: boolean
+      required:
+      - batch
+      - can_decide
+      - counts
+      - is_uploader
+      - reject_reasons
+      - sample
+      - sample_columns
+    AuditEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        at:
+          type: string
+          format: date-time
+          readOnly: true
+        actor_label:
+          type: string
+          readOnly: true
+        role:
+          type: string
+          readOnly: true
+        action:
+          type: string
+          readOnly: true
+        target_type:
+          type: string
+          readOnly: true
+        target_id:
+          type: string
+          readOnly: true
+        outcome:
+          type: string
+          readOnly: true
+        detail:
+          readOnly: true
+        origin:
+          type: string
+          readOnly: true
+      required:
+      - action
+      - actor_label
+      - at
+      - detail
+      - id
+      - origin
+      - outcome
+      - role
+      - target_id
+      - target_type
+    Batch:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        source:
+          type: integer
+          readOnly: true
+          nullable: true
+        source_name:
+          type: string
+          readOnly: true
+          nullable: true
+        mapping:
+          type: integer
+          readOnly: true
+          nullable: true
+        origin:
+          allOf:
+          - $ref: '#/components/schemas/OriginEnum'
+          readOnly: true
+        origin_label:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/BatchStatusEnum'
+          readOnly: true
+        status_label:
+          type: string
+          readOnly: true
+        status_changed_at:
+          type: string
+          format: date-time
+          readOnly: true
+        file_name:
+          type: string
+          readOnly: true
+        file_checksum:
+          type: string
+          readOnly: true
+        file_size:
+          type: integer
+          readOnly: true
+          nullable: true
+        stage_counts:
+          readOnly: true
+        stop_reason:
+          type: string
+          readOnly: true
+        submitted_by:
+          type: string
+          readOnly: true
+          nullable: true
+        submitted_at:
+          type: string
+          format: date-time
+          readOnly: true
+        decided_by:
+          type: string
+          readOnly: true
+          nullable: true
+        decided_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        decision_reason:
+          type: string
+          readOnly: true
+        reject_route:
+          allOf:
+          - $ref: '#/components/schemas/RejectRouteEnum'
+          readOnly: true
+        parent_batch_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        destination_name:
+          type: string
+          readOnly: true
+          nullable: true
+      required:
+      - decided_at
+      - decided_by
+      - decision_reason
+      - destination_name
+      - file_checksum
+      - file_name
+      - file_size
+      - id
+      - mapping
+      - origin
+      - origin_label
+      - parent_batch_id
+      - reject_route
+      - source
+      - source_name
+      - stage_counts
+      - status
+      - status_changed_at
+      - status_label
+      - stop_reason
+      - submitted_at
+      - submitted_by
+    BatchDetail:
+      type: object
+      description: 'One batch for its page: stage counts, the stage timeline and the
+        reject reasons grouped by rule.'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        source:
+          type: integer
+          readOnly: true
+          nullable: true
+        source_name:
+          type: string
+          readOnly: true
+          nullable: true
+        mapping:
+          type: integer
+          readOnly: true
+          nullable: true
+        origin:
+          allOf:
+          - $ref: '#/components/schemas/OriginEnum'
+          readOnly: true
+        origin_label:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/BatchStatusEnum'
+          readOnly: true
+        status_label:
+          type: string
+          readOnly: true
+        status_changed_at:
+          type: string
+          format: date-time
+          readOnly: true
+        file_name:
+          type: string
+          readOnly: true
+        file_checksum:
+          type: string
+          readOnly: true
+        file_size:
+          type: integer
+          readOnly: true
+          nullable: true
+        stage_counts:
+          readOnly: true
+        stop_reason:
+          type: string
+          readOnly: true
+        submitted_by:
+          type: string
+          readOnly: true
+          nullable: true
+        submitted_at:
+          type: string
+          format: date-time
+          readOnly: true
+        decided_by:
+          type: string
+          readOnly: true
+          nullable: true
+        decided_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        decision_reason:
+          type: string
+          readOnly: true
+        reject_route:
+          allOf:
+          - $ref: '#/components/schemas/RejectRouteEnum'
+          readOnly: true
+        parent_batch_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        destination_name:
+          type: string
+          readOnly: true
+          nullable: true
+        timeline:
+          type: array
+          items:
+            $ref: '#/components/schemas/TimelineStage'
+          readOnly: true
+        reject_reasons:
+          type: array
+          items:
+            $ref: '#/components/schemas/RejectReason'
+          readOnly: true
+        can_restart:
+          type: boolean
+          readOnly: true
+        corrections:
+          allOf:
+          - $ref: '#/components/schemas/CorrectionsAccount'
+          readOnly: true
+        load_run:
+          allOf:
+          - $ref: '#/components/schemas/LoadRun'
+          nullable: true
+          readOnly: true
+        can_start_load:
+          type: boolean
+          readOnly: true
+      required:
+      - can_restart
+      - can_start_load
+      - corrections
+      - decided_at
+      - decided_by
+      - decision_reason
+      - destination_name
+      - file_checksum
+      - file_name
+      - file_size
+      - id
+      - load_run
+      - mapping
+      - origin
+      - origin_label
+      - parent_batch_id
+      - reject_reasons
+      - reject_route
+      - source
+      - source_name
+      - stage_counts
+      - status
+      - status_changed_at
+      - status_label
+      - stop_reason
+      - submitted_at
+      - submitted_by
+      - timeline
+    BatchEvent:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        at:
+          type: string
+          format: date-time
+          readOnly: true
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/BatchEventKindEnum'
+          readOnly: true
+        from_status:
+          type: string
+          readOnly: true
+          nullable: true
+        to_status:
+          type: string
+          readOnly: true
+          nullable: true
+        actor_label:
+          type: string
+          readOnly: true
+        detail:
+          readOnly: true
+      required:
+      - actor_label
+      - at
+      - detail
+      - from_status
+      - id
+      - kind
+      - to_status
+    BatchEventKindEnum:
+      enum:
+      - STATUS
+      - STAGE
+      type: string
+      description: |-
+        * `STATUS` - Status change
+        * `STAGE` - Stage report
+    BatchHash:
+      type: object
+      properties:
+        stored:
+          type: string
+          description: Computed when the batch was checked (TRANSFORMED).
+        current:
+          type: string
+          description: Computed now over the staged households.
+        households:
+          type: integer
+        matches:
+          type: boolean
+      required:
+      - current
+      - households
+      - matches
+      - stored
+    BatchStatusEnum:
+      enum:
+      - RECEIVED
+      - LANDED
+      - TRANSFORMED
+      - PENDING_APPROVAL
+      - APPROVED
+      - REJECTED
+      - LOADING
+      - ACKNOWLEDGED
+      - LOADED
+      - PARTIALLY_LOADED
+      - RECONCILED
+      - STOPPED
+      type: string
+      description: |-
+        * `RECEIVED` - Received
+        * `LANDED` - Checking
+        * `TRANSFORMED` - Checked
+        * `PENDING_APPROVAL` - Awaiting approval
+        * `APPROVED` - Approved
+        * `REJECTED` - Returned for correction
+        * `LOADING` - Sending
+        * `ACKNOWLEDGED` - Received by NSIPA Registry
+        * `LOADED` - Loaded
+        * `PARTIALLY_LOADED` - Partly loaded
+        * `RECONCILED` - Reconciled
+        * `STOPPED` - Stopped
+    BlankEnum:
+      enum:
+      - ''
+    Checkpoint:
+      type: object
+      properties:
+        step:
+          type: string
+          readOnly: true
+        last_chunk_done:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+        detail: {}
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - step
+      - updated_at
+    CheckpointRequest:
+      type: object
+      properties:
+        last_chunk_done:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+        detail: {}
+    Correction:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        parent_batch_id:
+          type: string
+          format: uuid
+          nullable: true
+        status:
+          type: string
+        status_label:
+          type: string
+        file_name:
+          type: string
+        submitted_at:
+          type: string
+          format: date-time
+        households:
+          type: integer
+          description: Households of the first batch this correction brings back.
+      required:
+      - file_name
+      - households
+      - id
+      - parent_batch_id
+      - status
+      - status_label
+      - submitted_at
+    CorrectionsAccount:
+      type: object
+      properties:
+        root_batch_id:
+          type: string
+          format: uuid
+          description: The first batch of the chain.
+        households_first:
+          type: integer
+        accepted_first:
+          type: integer
+          description: Households of the first batch that passed (0 if it was returned).
+        to_correct:
+          type: integer
+        corrections:
+          type: array
+          items:
+            $ref: '#/components/schemas/Correction'
+        still_open:
+          type: integer
+      required:
+      - accepted_first
+      - corrections
+      - households_first
+      - root_batch_id
+      - still_open
+      - to_correct
+    DecisionEnum:
+      enum:
+      - APPROVE
+      - RETURN
+      type: string
+      description: |-
+        * `APPROVE` - APPROVE
+        * `RETURN` - RETURN
+    DecisionRequestRequest:
+      type: object
+      properties:
+        decision:
+          $ref: '#/components/schemas/DecisionEnum'
+        route:
+          description: |-
+            Required to return for correction.
+
+            * `WRONG_FILE` - WRONG_FILE
+            * `BAD_VALUES` - BAD_VALUES
+          oneOf:
+          - $ref: '#/components/schemas/RouteEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        reason:
+          type: string
+          description: Required to return for correction.
+          maxLength: 2000
+      required:
+      - decision
+    DecisionResult:
+      type: object
+      properties:
+        batch:
+          $ref: '#/components/schemas/Batch'
+        load_started:
+          type: boolean
+          nullable: true
+          description: 'Approve only: cct_load was handed to Airflow.'
+        note:
+          type: string
+      required:
+      - batch
+      - load_started
+      - note
+    Delivery:
+      type: object
+      description: One message to the destination, for Send History. Never the payload.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        batch:
+          type: string
+          format: uuid
+          readOnly: true
+        batch_file_name:
+          type: string
+          readOnly: true
+        destination_name:
+          type: string
+          readOnly: true
+        seq:
+          type: integer
+          readOnly: true
+        message_id:
+          type: string
+          readOnly: true
+        format:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/DeliveryStatusEnum'
+          readOnly: true
+        status_label:
+          type: string
+          readOnly: true
+        household_count:
+          type: integer
+          readOnly: true
+        record_count:
+          type: integer
+          readOnly: true
+        body_bytes:
+          type: integer
+          readOnly: true
+        households:
+          type: array
+          items:
+            type: string
+          readOnly: true
+        attempt_count:
+          type: integer
+          readOnly: true
+        first_attempt_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        last_attempt_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        last_reason:
+          type: string
+          readOnly: true
+        correlation_id:
+          type: string
+          readOnly: true
+        reconciliation:
+          readOnly: true
+          nullable: true
+        manual_resends:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        can_send_again:
+          type: boolean
+          readOnly: true
+        can_mark_received:
+          type: boolean
+          readOnly: true
+      required:
+      - attempt_count
+      - batch
+      - batch_file_name
+      - body_bytes
+      - can_mark_received
+      - can_send_again
+      - correlation_id
+      - created_at
+      - destination_name
+      - first_attempt_at
+      - format
+      - household_count
+      - households
+      - id
+      - last_attempt_at
+      - last_reason
+      - manual_resends
+      - message_id
+      - reconciliation
+      - record_count
+      - seq
+      - status
+      - status_label
+      - updated_at
+    DeliveryActionResult:
+      type: object
+      properties:
+        delivery:
+          $ref: '#/components/schemas/Delivery'
+        started:
+          type: boolean
+          description: The jobs engine was asked to act on it.
+        note:
+          type: string
+      required:
+      - delivery
+      - note
+      - started
+    DeliveryAttempt:
+      type: object
+      properties:
+        n:
+          type: integer
+        at:
+          type: string
+        outcome:
+          type: string
+        http_status:
+          type: integer
+          nullable: true
+        duration_ms:
+          type: integer
+          nullable: true
+        error_code:
+          type: string
+          nullable: true
+        reason:
+          type: string
+      required:
+      - at
+      - duration_ms
+      - error_code
+      - http_status
+      - n
+      - outcome
+      - reason
+    DeliveryDetail:
+      type: object
+      description: One message to the destination, for Send History. Never the payload.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        batch:
+          type: string
+          format: uuid
+          readOnly: true
+        batch_file_name:
+          type: string
+          readOnly: true
+        destination_name:
+          type: string
+          readOnly: true
+        seq:
+          type: integer
+          readOnly: true
+        message_id:
+          type: string
+          readOnly: true
+        format:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/DeliveryStatusEnum'
+          readOnly: true
+        status_label:
+          type: string
+          readOnly: true
+        household_count:
+          type: integer
+          readOnly: true
+        record_count:
+          type: integer
+          readOnly: true
+        body_bytes:
+          type: integer
+          readOnly: true
+        households:
+          type: array
+          items:
+            type: string
+          readOnly: true
+        attempt_count:
+          type: integer
+          readOnly: true
+        first_attempt_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        last_attempt_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        last_reason:
+          type: string
+          readOnly: true
+        correlation_id:
+          type: string
+          readOnly: true
+        reconciliation:
+          readOnly: true
+          nullable: true
+        manual_resends:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        can_send_again:
+          type: boolean
+          readOnly: true
+        can_mark_received:
+          type: boolean
+          readOnly: true
+        attempts:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeliveryAttempt'
+          readOnly: true
+      required:
+      - attempt_count
+      - attempts
+      - batch
+      - batch_file_name
+      - body_bytes
+      - can_mark_received
+      - can_send_again
+      - correlation_id
+      - created_at
+      - destination_name
+      - first_attempt_at
+      - format
+      - household_count
+      - households
+      - id
+      - last_attempt_at
+      - last_reason
+      - manual_resends
+      - message_id
+      - reconciliation
+      - record_count
+      - seq
+      - status
+      - status_label
+      - updated_at
+    DeliveryHouseholdStatusEnum:
+      enum:
+      - PENDING
+      - ACCEPTED
+      - REFUSED
+      - CONFIRMATION_PENDING
+      - NOT_SENT
+      type: string
+      description: |-
+        * `PENDING` - Waiting
+        * `ACCEPTED` - Received
+        * `REFUSED` - Refused
+        * `CONFIRMATION_PENDING` - Confirmation pending
+        * `NOT_SENT` - Not sent
+    DeliveryStatusEnum:
+      enum:
+      - PENDING
+      - SENDING
+      - ACCEPTED
+      - REJECTED
+      - CONFIRMATION_PENDING
+      - DELIVERY_FAILED
+      - RESEND_REQUESTED
+      type: string
+      description: |-
+        * `PENDING` - Waiting to send
+        * `SENDING` - Sending
+        * `ACCEPTED` - Received by NSIPA Registry
+        * `REJECTED` - Refused by NSIPA Registry
+        * `CONFIRMATION_PENDING` - Confirmation pending
+        * `DELIVERY_FAILED` - Not sent
+        * `RESEND_REQUESTED` - Send again requested
+    Destination:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        code:
+          type: string
+          maxLength: 60
+          pattern: ^[-a-zA-Z0-9_]+$
+        name:
+          type: string
+          maxLength: 200
+        connector_type:
+          type: string
+          maxLength: 60
+        endpoint:
+          oneOf:
+          - type: string
+            format: uri
+            maxLength: 500
+          - type: string
+            maxLength: 0
+        enabled:
+          type: boolean
+        config: {}
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - code
+      - connector_type
+      - id
+      - name
+      - updated_at
+    DestinationRequest:
+      type: object
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 60
+          pattern: ^[-a-zA-Z0-9_]+$
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        connector_type:
+          type: string
+          minLength: 1
+          maxLength: 60
+        endpoint:
+          oneOf:
+          - type: string
+            format: uri
+            maxLength: 500
+          - type: string
+            maxLength: 0
+        enabled:
+          type: boolean
+        config: {}
+      required:
+      - code
+      - connector_type
+      - name
+    Health:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+      - status
+    InternalAttemptResultRequest:
+      type: object
+      properties:
+        outcome:
+          $ref: '#/components/schemas/OutcomeEnum'
+        final:
+          type: boolean
+          default: false
+          description: 'RETRY only: retries used up, so the delivery is not sent.'
+        http_status:
+          type: integer
+          nullable: true
+        duration_ms:
+          type: integer
+          nullable: true
+        error_code:
+          type: string
+          nullable: true
+          default: ''
+        reason:
+          type: string
+          default: ''
+        ack:
+          type: object
+          additionalProperties: {}
+          nullable: true
+      required:
+      - outcome
+    InternalBatch:
+      type: object
+      description: 'The batch as the jobs engine sees it: also where its file is stored
+        and where it goes.'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        source:
+          type: integer
+          readOnly: true
+          nullable: true
+        source_name:
+          type: string
+          readOnly: true
+          nullable: true
+        mapping:
+          type: integer
+          readOnly: true
+          nullable: true
+        origin:
+          allOf:
+          - $ref: '#/components/schemas/OriginEnum'
+          readOnly: true
+        origin_label:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/BatchStatusEnum'
+          readOnly: true
+        status_label:
+          type: string
+          readOnly: true
+        status_changed_at:
+          type: string
+          format: date-time
+          readOnly: true
+        file_name:
+          type: string
+          readOnly: true
+        file_checksum:
+          type: string
+          readOnly: true
+        file_size:
+          type: integer
+          readOnly: true
+          nullable: true
+        stage_counts:
+          readOnly: true
+        stop_reason:
+          type: string
+          readOnly: true
+        submitted_by:
+          type: string
+          readOnly: true
+          nullable: true
+        submitted_at:
+          type: string
+          format: date-time
+          readOnly: true
+        decided_by:
+          type: string
+          readOnly: true
+          nullable: true
+        decided_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        decision_reason:
+          type: string
+          readOnly: true
+        reject_route:
+          allOf:
+          - $ref: '#/components/schemas/RejectRouteEnum'
+          readOnly: true
+        parent_batch_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        destination_name:
+          type: string
+          readOnly: true
+          nullable: true
+        source_code:
+          type: string
+          readOnly: true
+          nullable: true
+        file_key:
+          type: string
+          readOnly: true
+        destination:
+          allOf:
+          - $ref: '#/components/schemas/InternalDestination'
+          readOnly: true
+          nullable: true
+      required:
+      - decided_at
+      - decided_by
+      - decision_reason
+      - destination
+      - destination_name
+      - file_checksum
+      - file_key
+      - file_name
+      - file_size
+      - id
+      - mapping
+      - origin
+      - origin_label
+      - parent_batch_id
+      - reject_route
+      - source
+      - source_code
+      - source_name
+      - stage_counts
+      - status
+      - status_changed_at
+      - status_label
+      - stop_reason
+      - submitted_at
+      - submitted_by
+    InternalDelivery:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        batch:
+          type: string
+          format: uuid
+          readOnly: true
+        destination:
+          type: integer
+          readOnly: true
+        seq:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+        idempotency_key:
+          type: string
+          maxLength: 200
+        message_id:
+          type: string
+          maxLength: 100
+        message_timestamp:
+          type: string
+          format: date-time
+        format:
+          type: string
+          maxLength: 10
+        household_count:
+          type: integer
+          readOnly: true
+        record_count:
+          type: integer
+          readOnly: true
+        body_bytes:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+        status:
+          allOf:
+          - $ref: '#/components/schemas/DeliveryStatusEnum'
+          readOnly: true
+        attempt_count:
+          type: integer
+          readOnly: true
+        retry_budget_from:
+          type: integer
+          readOnly: true
+        correlation_id:
+          type: string
+          readOnly: true
+        last_reason:
+          type: string
+          readOnly: true
+        households:
+          type: array
+          items:
+            $ref: '#/components/schemas/InternalDeliveryHousehold'
+      required:
+      - attempt_count
+      - batch
+      - body_bytes
+      - correlation_id
+      - destination
+      - format
+      - household_count
+      - households
+      - id
+      - idempotency_key
+      - last_reason
+      - message_id
+      - message_timestamp
+      - record_count
+      - retry_budget_from
+      - seq
+      - status
+    InternalDeliveryHousehold:
+      type: object
+      properties:
+        position:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+        serial:
+          type: string
+          maxLength: 200
+        content_hash:
+          type: string
+          maxLength: 64
+        idempotency_key:
+          type: string
+          maxLength: 200
+        member_count:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+        status:
+          allOf:
+          - $ref: '#/components/schemas/DeliveryHouseholdStatusEnum'
+          readOnly: true
+        reason:
+          type: string
+          readOnly: true
+        correlation_id:
+          type: string
+          readOnly: true
+      required:
+      - content_hash
+      - correlation_id
+      - idempotency_key
+      - member_count
+      - position
+      - reason
+      - serial
+      - status
+    InternalDeliveryHouseholdRequest:
+      type: object
+      properties:
+        position:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+        serial:
+          type: string
+          minLength: 1
+          maxLength: 200
+        content_hash:
+          type: string
+          minLength: 1
+          maxLength: 64
+        idempotency_key:
+          type: string
+          minLength: 1
+          maxLength: 200
+        member_count:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+      required:
+      - content_hash
+      - idempotency_key
+      - member_count
+      - position
+      - serial
+    InternalDeliveryRequest:
+      type: object
+      properties:
+        seq:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+        idempotency_key:
+          type: string
+          minLength: 1
+          maxLength: 200
+        message_id:
+          type: string
+          minLength: 1
+          maxLength: 100
+        message_timestamp:
+          type: string
+          format: date-time
+        format:
+          type: string
+          minLength: 1
+          maxLength: 10
+        body_bytes:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+        households:
+          type: array
+          items:
+            $ref: '#/components/schemas/InternalDeliveryHouseholdRequest'
+      required:
+      - body_bytes
+      - format
+      - households
+      - idempotency_key
+      - message_id
+      - message_timestamp
+      - seq
+    InternalDeliveryStoreRequest:
+      type: object
+      properties:
+        destination:
+          type: integer
+        deliveries:
+          type: array
+          items:
+            $ref: '#/components/schemas/InternalDeliveryRequest'
+      required:
+      - deliveries
+      - destination
+    InternalDestination:
+      type: object
+      properties:
+        id:
+          type: integer
+        code:
+          type: string
+        name:
+          type: string
+        connector_type:
+          type: string
+        endpoint:
+          type: string
+        enabled:
+          type: boolean
+        config:
+          type: object
+          additionalProperties: {}
+      required:
+      - code
+      - config
+      - connector_type
+      - enabled
+      - endpoint
+      - id
+      - name
+    JobRun:
+      type: object
+      properties:
+        batch:
+          type: string
+          format: uuid
+        dag_id:
+          type: string
+          maxLength: 250
+        run_id:
+          type: string
+          maxLength: 250
+        state:
+          $ref: '#/components/schemas/JobRunStateEnum'
+        started:
+          type: string
+          format: date-time
+          nullable: true
+        ended:
+          type: string
+          format: date-time
+          nullable: true
+        last_error:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - batch
+      - created_at
+      - dag_id
+      - run_id
+      - updated_at
+    JobRunStateEnum:
+      enum:
+      - REQUESTED
+      - QUEUED
+      - RUNNING
+      - SUCCESS
+      - FAILED
+      - TRIGGER_FAILED
+      type: string
+      description: |-
+        * `REQUESTED` - Requested
+        * `QUEUED` - Queued
+        * `RUNNING` - Running
+        * `SUCCESS` - Succeeded
+        * `FAILED` - Failed
+        * `TRIGGER_FAILED` - Could not start
+    LoadRun:
+      type: object
+      properties:
+        run_id:
+          type: string
+        state:
+          type: string
+        last_error:
+          type: string
+        updated_at:
+          type: string
+          format: date-time
+      required:
+      - last_error
+      - run_id
+      - state
+      - updated_at
+    LoginRequest:
+      type: object
+      description: Email + password -> access and refresh tokens, plus the signed-in
+        user.
+      properties:
+        email:
+          type: string
+          writeOnly: true
+          minLength: 1
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - email
+      - password
+    LoginResponse:
+      type: object
+      properties:
+        access:
+          type: string
+        refresh:
+          type: string
+        user:
+          $ref: '#/components/schemas/User'
+      required:
+      - access
+      - refresh
+      - user
+    Mapping:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        source:
+          type: integer
+          readOnly: true
+        source_code:
+          type: string
+          readOnly: true
+        version:
+          type: integer
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/MappingStatusEnum'
+          readOnly: true
+        note:
+          type: string
+          readOnly: true
+        field_count:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        published_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        config:
+          readOnly: true
+      required:
+      - config
+      - created_at
+      - field_count
+      - id
+      - note
+      - published_at
+      - source
+      - source_code
+      - status
+      - version
+    MappingStatusEnum:
+      enum:
+      - DRAFT
+      - PUBLISHED
+      - RETIRED
+      type: string
+      description: |-
+        * `DRAFT` - Draft
+        * `PUBLISHED` - Published
+        * `RETIRED` - Retired
+    MappingSummary:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        source:
+          type: integer
+          readOnly: true
+        source_code:
+          type: string
+          readOnly: true
+        version:
+          type: integer
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/MappingStatusEnum'
+          readOnly: true
+        note:
+          type: string
+          readOnly: true
+        field_count:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        published_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - created_at
+      - field_count
+      - id
+      - note
+      - published_at
+      - source
+      - source_code
+      - status
+      - version
+    MarkReceivedRequest:
+      type: object
+      properties:
+        note:
+          type: string
+          minLength: 1
+          description: What you checked (at least 10 characters).
+          maxLength: 300
+        correlation_id:
+          type: string
+          maxLength: 200
+      required:
+      - note
+    OriginEnum:
+      enum:
+      - UPLOAD
+      - API_SOURCE
+      - PUSH
+      - TEST
+      type: string
+      description: |-
+        * `UPLOAD` - File upload
+        * `API_SOURCE` - Source system
+        * `PUSH` - Push API
+        * `TEST` - Connection test
+    OutcomeEnum:
+      enum:
+      - ACCEPTED
+      - REJECTED
+      - UNCERTAIN
+      - FAILED
+      - RETRY
+      type: string
+      description: |-
+        * `ACCEPTED` - ACCEPTED
+        * `REJECTED` - REJECTED
+        * `UNCERTAIN` - UNCERTAIN
+        * `FAILED` - FAILED
+        * `RETRY` - RETRY
+    PaginatedAuditEntryList:
+      type: object
+      required:
+      - count
+      - page
+      - pages
+      - page_size
+      - results
+      properties:
+        count:
+          type: integer
+        page:
+          type: integer
+        pages:
+          type: integer
+        page_size:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditEntry'
+    PaginatedBatchEventList:
+      type: object
+      required:
+      - count
+      - page
+      - pages
+      - page_size
+      - results
+      properties:
+        count:
+          type: integer
+        page:
+          type: integer
+        pages:
+          type: integer
+        page_size:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/BatchEvent'
+    PaginatedBatchList:
+      type: object
+      required:
+      - count
+      - page
+      - pages
+      - page_size
+      - results
+      properties:
+        count:
+          type: integer
+        page:
+          type: integer
+        pages:
+          type: integer
+        page_size:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Batch'
+    PaginatedDeliveryList:
+      type: object
+      required:
+      - count
+      - page
+      - pages
+      - page_size
+      - results
+      properties:
+        count:
+          type: integer
+        page:
+          type: integer
+        pages:
+          type: integer
+        page_size:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Delivery'
+    PaginatedDestinationList:
+      type: object
+      required:
+      - count
+      - page
+      - pages
+      - page_size
+      - results
+      properties:
+        count:
+          type: integer
+        page:
+          type: integer
+        pages:
+          type: integer
+        page_size:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Destination'
+    PaginatedMappingSummaryList:
+      type: object
+      required:
+      - count
+      - page
+      - pages
+      - page_size
+      - results
+      properties:
+        count:
+          type: integer
+        page:
+          type: integer
+        pages:
+          type: integer
+        page_size:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/MappingSummary'
+    PaginatedSourceList:
+      type: object
+      required:
+      - count
+      - page
+      - pages
+      - page_size
+      - results
+      properties:
+        count:
+          type: integer
+        page:
+          type: integer
+        pages:
+          type: integer
+        page_size:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Source'
+    PatchedDestinationRequest:
+      type: object
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 60
+          pattern: ^[-a-zA-Z0-9_]+$
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        connector_type:
+          type: string
+          minLength: 1
+          maxLength: 60
+        endpoint:
+          oneOf:
+          - type: string
+            format: uri
+            maxLength: 500
+          - type: string
+            maxLength: 0
+        enabled:
+          type: boolean
+        config: {}
+    PatchedJobRunUpdateRequest:
+      type: object
+      properties:
+        state:
+          $ref: '#/components/schemas/JobRunStateEnum'
+        started:
+          type: string
+          format: date-time
+          nullable: true
+        ended:
+          type: string
+          format: date-time
+          nullable: true
+        last_error:
+          type: string
+    PatchedSettingChangeRequest:
+      type: object
+      properties:
+        value: {}
+        reason:
+          type: string
+          minLength: 10
+          maxLength: 500
+    PatchedSourceRequest:
+      type: object
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 60
+          pattern: ^[-a-zA-Z0-9_]+$
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        kind:
+          $ref: '#/components/schemas/SourceKindEnum'
+        description:
+          type: string
+        enabled:
+          type: boolean
+        display_order:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        config: {}
+    ReconcileResult:
+      type: object
+      properties:
+        checked:
+          type: integer
+        started:
+          type: array
+          items:
+            type: string
+          description: Batches whose cct_load was handed to Airflow.
+        failed:
+          type: array
+          items:
+            type: string
+          description: Batches the jobs engine still could not take.
+      required:
+      - checked
+      - failed
+      - started
+    RejectReason:
+      type: object
+      properties:
+        rule:
+          type: string
+        label:
+          type: string
+        rows:
+          type: integer
+        households:
+          type: integer
+        example:
+          type: string
+          nullable: true
+        first_row:
+          type: integer
+          nullable: true
+      required:
+      - example
+      - first_row
+      - households
+      - label
+      - rows
+      - rule
+    RejectRouteEnum:
+      enum:
+      - WRONG_FILE
+      - BAD_VALUES
+      type: string
+      description: |-
+        * `WRONG_FILE` - Wrong file: upload the right one
+        * `BAD_VALUES` - Bad values: correct them at the source and upload again
+    RoleEnum:
+      enum:
+      - READ_ONLY
+      - OPERATOR
+      - PLATFORM_ADMIN
+      type: string
+      description: |-
+        * `READ_ONLY` - Read Only
+        * `OPERATOR` - Operator
+        * `PLATFORM_ADMIN` - Platform Admin
+    RouteEnum:
+      enum:
+      - WRONG_FILE
+      - BAD_VALUES
+      type: string
+      description: |-
+        * `WRONG_FILE` - WRONG_FILE
+        * `BAD_VALUES` - BAD_VALUES
+    SampleColumn:
+      type: object
+      properties:
+        name:
+          type: string
+        label:
+          type: string
+      required:
+      - label
+      - name
+    SampleRow:
+      type: object
+      properties:
+        row_no:
+          type: integer
+        household:
+          type: string
+        values:
+          type: object
+          additionalProperties: {}
+          description: Masked values by field name.
+      required:
+      - household
+      - row_no
+      - values
+    SendAgainRequest:
+      type: object
+      properties:
+        confirm_not_received:
+          type: boolean
+          description: 'You checked with the NSIPA Registry: it did not receive this
+            message.'
+        note:
+          type: string
+          minLength: 1
+          description: What you checked (at least 10 characters).
+          maxLength: 300
+      required:
+      - confirm_not_received
+      - note
+    Setting:
+      type: object
+      properties:
+        key:
+          type: string
+          readOnly: true
+        label:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        type:
+          type: string
+          readOnly: true
+        min:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+        max:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+        default:
+          readOnly: true
+        value:
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        updated_by:
+          type: string
+          readOnly: true
+          nullable: true
+      required:
+      - default
+      - description
+      - key
+      - label
+      - max
+      - min
+      - type
+      - updated_at
+      - updated_by
+      - value
+    Source:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        code:
+          type: string
+          maxLength: 60
+          pattern: ^[-a-zA-Z0-9_]+$
+        name:
+          type: string
+          maxLength: 200
+        kind:
+          $ref: '#/components/schemas/SourceKindEnum'
+        description:
+          type: string
+        enabled:
+          type: boolean
+        display_order:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        config: {}
+        current_mapping_version:
+          type: integer
+          nullable: true
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - code
+      - current_mapping_version
+      - id
+      - name
+      - updated_at
+    SourceKindEnum:
+      enum:
+      - FILE
+      - API_PULL
+      - PUSH
+      type: string
+      description: |-
+        * `FILE` - File upload
+        * `API_PULL` - Source system (pull)
+        * `PUSH` - Push API
+    SourceRequest:
+      type: object
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 60
+          pattern: ^[-a-zA-Z0-9_]+$
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        kind:
+          $ref: '#/components/schemas/SourceKindEnum'
+        description:
+          type: string
+        enabled:
+          type: boolean
+        display_order:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        config: {}
+      required:
+      - code
+      - name
+    StartResult:
+      type: object
+      properties:
+        started:
+          type: boolean
+        note:
+          type: string
+      required:
+      - note
+      - started
+    StatusChangeRequest:
+      type: object
+      properties:
+        to:
+          type: string
+          minLength: 1
+          maxLength: 20
+        reason:
+          type: string
+          default: ''
+          maxLength: 2000
+        stage_counts:
+          type: object
+          additionalProperties: {}
+        detail:
+          type: object
+          additionalProperties: {}
+      required:
+      - to
+    StatusChangeResult:
+      type: object
+      properties:
+        changed:
+          type: boolean
+        from_status:
+          type: string
+          nullable: true
+        batch:
+          $ref: '#/components/schemas/Batch'
+      required:
+      - batch
+      - changed
+      - from_status
+    TimelineStage:
+      type: object
+      properties:
+        status:
+          type: string
+        label:
+          type: string
+        note:
+          type: string
+        state:
+          $ref: '#/components/schemas/TimelineStageStateEnum'
+        at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - at
+      - label
+      - note
+      - state
+      - status
+    TimelineStageStateEnum:
+      enum:
+      - done
+      - current
+      - running
+      - stopped
+      - waiting
+      type: string
+      description: |-
+        * `done` - done
+        * `current` - current
+        * `running` - running
+        * `stopped` - stopped
+        * `waiting` - waiting
+    TokenRefresh:
+      type: object
+      properties:
+        access:
+          type: string
+          readOnly: true
+      required:
+      - access
+    TokenRefreshRequest:
+      type: object
+      properties:
+        refresh:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - refresh
+    UploadRequestRequest:
+      type: object
+      properties:
+        source:
+          type: string
+          minLength: 1
+          description: The source code, e.g. nassco-nsr.
+          pattern: ^[-a-zA-Z0-9_]+$
+        file:
+          type: string
+          format: binary
+        parent_batch_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: 'For a corrected file: the batch it corrects.'
+      required:
+      - file
+      - source
+    UploadResult:
+      type: object
+      properties:
+        batch:
+          $ref: '#/components/schemas/Batch'
+        started:
+          type: boolean
+        note:
+          type: string
+      required:
+      - batch
+      - note
+      - started
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        email:
+          type: string
+          format: email
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        role:
+          allOf:
+          - $ref: '#/components/schemas/RoleEnum'
+          readOnly: true
+        role_label:
+          type: string
+          readOnly: true
+        permissions:
+          type: array
+          items:
+            type: string
+          readOnly: true
+      required:
+      - email
+      - id
+      - name
+      - permissions
+      - role
+      - role_label
+    WhatEnum:
+      enum:
+      - landing
+      - rejects
+      - staging
+      type: string
+      description: |-
+        * `landing` - landing
+        * `rejects` - rejects
+        * `staging` - staging
+    _AutoRetryRequest:
+      type: object
+      properties:
+        max_rounds:
+          type: integer
+          maximum: 100
+          minimum: 0
+        limit:
+          type: integer
+          maximum: 10000
+          minimum: 1
+          default: 100
+      required:
+      - max_rounds
+    _LimitRequest:
+      type: object
+      properties:
+        limit:
+          type: integer
+          maximum: 10000
+          minimum: 1
+          default: 100
+    _PurgedRequest:
+      type: object
+      properties:
+        what:
+          $ref: '#/components/schemas/WhatEnum'
+        rows:
+          type: integer
+          minimum: 0
+      required:
+      - rows
+      - what
+  securitySchemes:
+    jwtAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    serviceToken:
+      type: http
+      scheme: bearer
+      description: INTERNAL_SERVICE_TOKEN

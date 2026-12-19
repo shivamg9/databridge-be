@@ -1,0 +1,105 @@
+# databridge-be local stack: PostgreSQL, MinIO and the backend.
+# Creates the shared Docker network `databridge`; start this stack before databridge-jobs and databridge-fe.
+#   cp .env.example .env   (then set the secrets)
+#   docker compose up -d --build
+
+name: databridge-be
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-databridge}
+      POSTGRES_USER: ${POSTGRES_USER:-databridge}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres-init.sql:/docker-entrypoint-initdb.d/01-schemas.sql:ro
+    ports:
+      - "${POSTGRES_HOST_PORT:-5433}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+    networks:
+      databridge:
+        aliases: [databridge-postgres]
+
+  # File store. MinIO stopped publishing images in October 2025 (repositories archived), so the image is
+  # built locally from the last official release (docker/minio/Dockerfile). Production: a maintained
+  # S3-compatible store; the backend only speaks S3.
+  minio:
+    build: ./docker/minio
+    image: ${MINIO_IMAGE:-databridge-minio:local}
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-databridge}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in .env}
+    volumes:
+      - minio-data:/data
+    ports:
+      - "${MINIO_HOST_PORT:-9000}:9000"
+      - "${MINIO_CONSOLE_HOST_PORT:-9001}:9001"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:9000/minio/health/live"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+    networks: [databridge]
+
+  minio-init:
+    image: ${MINIO_IMAGE:-databridge-minio:local}  # the same image carries mc
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-databridge}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      FILE_STORE_BUCKET: ${FILE_STORE_BUCKET:-databridge-uploads}
+      FILE_STORE_ACCESS_KEY: ${FILE_STORE_ACCESS_KEY:-databridge-be}
+      FILE_STORE_SECRET_KEY: ${FILE_STORE_SECRET_KEY:?set FILE_STORE_SECRET_KEY in .env}
+      FILE_STORE_JOBS_ACCESS_KEY: ${FILE_STORE_JOBS_ACCESS_KEY:-databridge-jobs}
+      FILE_STORE_JOBS_SECRET_KEY: ${FILE_STORE_JOBS_SECRET_KEY:?set FILE_STORE_JOBS_SECRET_KEY in .env}
+    volumes:
+      - ./docker/minio-init.sh:/minio-init.sh:ro
+    entrypoint: ["/bin/sh", "/minio-init.sh"]
+    networks: [databridge]
+
+  backend:
+    build: .
+    image: databridge-be:local
+    env_file: .env
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      FILE_STORE_ENDPOINT: http://minio:9000
+      # Test only (tests/chaos in databridge-jobs); 0 in normal use.
+      AIRFLOW_TRIGGER_DELAY_SECONDS: ${AIRFLOW_TRIGGER_DELAY_SECONDS:-0}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    ports:
+      - "${BACKEND_HOST_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health/', timeout=5)"]
+      interval: 10s
+      timeout: 6s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+    networks:
+      databridge:
+        aliases: [databridge-backend]
+
+volumes:
+  postgres-data:
+  minio-data:
+
+networks:
+  databridge:
+    name: databridge
