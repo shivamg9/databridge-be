@@ -1,11 +1,10 @@
 #!/bin/sh
-# Every step is safe to run on each start: migrations, role grants and the seed are idempotent.
+# Starts the API. With MIGRATE_ON_START=true (the default, for docker compose) the release steps run first
+# (docker/release.sh). Kubernetes sets it to false: there a Helm hook Job runs them once per release.
 set -e
 
-python manage.py migrate --noinput
-python manage.py grant_jobs_role
-if [ "${SEED_ON_START:-true}" = "true" ]; then
-  python manage.py seed
+if [ "${MIGRATE_ON_START:-true}" = "true" ]; then
+  /app/docker/release.sh
 fi
 
 exec gunicorn config.wsgi:application \
