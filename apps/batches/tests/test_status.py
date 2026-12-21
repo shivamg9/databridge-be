@@ -7,7 +7,7 @@ from rest_framework.exceptions import NotFound, PermissionDenied
 from apps.accounts.roles import Role
 from apps.audit.models import AuditEntry
 from apps.batches.models import Batch, BatchEvent
-from apps.batches.status import HUMAN_DECISIONS, TRANSITIONS, Actor, Status, is_allowed, transition
+from apps.batches.status import ADMIN_ONLY, HUMAN_DECISIONS, TRANSITIONS, Actor, Status, is_allowed, transition
 from apps.common.exceptions import Conflict
 
 ALL = list(Status.values)
@@ -38,7 +38,7 @@ def test_no_load_without_approval():
 def test_every_allowed_change_is_saved_with_event_and_audit(current, target, batch_factory, users):
     submitter = users[Role.OPERATOR]
     batch = batch_factory(current, submitted_by=submitter)
-    actor = Actor(user=users[Role.PLATFORM_ADMIN]) if target in HUMAN_DECISIONS else SERVICE
+    actor = Actor(user=users[Role.PLATFORM_ADMIN]) if target in HUMAN_DECISIONS or (current, target) in ADMIN_ONLY else SERVICE
 
     result = transition(batch.pk, target, actor, reason="test reason")
 
@@ -146,3 +146,20 @@ def test_change_and_audit_are_one_transaction(batch_factory, monkeypatch):
     batch.refresh_from_db()
     assert batch.status == Status.RECEIVED
     assert not BatchEvent.objects.filter(batch=batch).exists()
+
+
+def test_an_approved_batch_can_be_withdrawn_only_by_a_platform_admin_with_a_reason(batch_factory, users):
+    batch = batch_factory(Status.APPROVED)
+    with pytest.raises(PermissionDenied):
+        transition(batch.pk, Status.STOPPED, SERVICE, reason="x")
+    with pytest.raises(PermissionDenied):
+        transition(batch.pk, Status.STOPPED, Actor(user=users[Role.OPERATOR]), reason="x")
+    with pytest.raises(Conflict):
+        transition(batch.pk, Status.STOPPED, Actor(user=users[Role.PLATFORM_ADMIN]), reason="  ")
+    batch.refresh_from_db()
+    assert batch.status == Status.APPROVED and not BatchEvent.objects.filter(batch=batch).exists()
+
+    transition(batch.pk, Status.STOPPED, Actor(user=users[Role.PLATFORM_ADMIN]), reason="stub test data")
+    batch.refresh_from_db()
+    assert batch.status == Status.STOPPED and batch.stop_reason == "stub test data"
+    assert AuditEntry.objects.filter(action="BATCH_STOPPED", target_id=str(batch.pk)).exists()

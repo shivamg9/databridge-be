@@ -270,13 +270,16 @@ class DeliveryAttemptSerializer(serializers.Serializer):
     duration_ms = serializers.IntegerField(allow_null=True)
     error_code = serializers.CharField(allow_null=True)
     reason = serializers.CharField(allow_blank=True)
+    response_excerpt = serializers.CharField(allow_null=True, required=False,
+                                             help_text="What NSIPA Registry answered: at most a few KB, no signature, no personal fields")
 
 
 class DeliveryDetailSerializer(DeliverySerializer):
     attempts = DeliveryAttemptSerializer(many=True, read_only=True)
+    ack = serializers.JSONField(read_only=True, allow_null=True, help_text="The acknowledgement fields, redacted")
 
     class Meta(DeliverySerializer.Meta):
-        fields = DeliverySerializer.Meta.fields + ["attempts"]
+        fields = DeliverySerializer.Meta.fields + ["attempts", "ack"]
         read_only_fields = fields
 
 
@@ -333,3 +336,5 @@ class InternalAttemptResultSerializer(serializers.Serializer):
     error_code = serializers.CharField(required=False, allow_blank=True, allow_null=True, default="")
     reason = serializers.CharField(required=False, allow_blank=True, default="")
     ack = serializers.DictField(required=False, allow_null=True)
+    response_excerpt = serializers.CharField(required=False, allow_null=True, allow_blank=True, default=None,
+                                             help_text="The answer's body, redacted by the jobs engine")

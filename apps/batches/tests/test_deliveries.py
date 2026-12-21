@@ -273,3 +273,32 @@ def source_with_upload(users, client_for, monkeypatch):
         return Batch.objects.get(pk=r.json()["batch"]["id"])
 
     return go
+
+
+# ---- what the destination answered ---------------------------------------------------------------------------
+
+def test_each_attempt_keeps_the_redacted_answer_and_details_show_it_with_the_ack(service_client, loading, destination,
+                                                                                 client_for, users):
+    d = store(service_client, loading, packed(loading, n=1), destination).json()[0]["id"]
+    start(service_client, d)
+    result(service_client, d, outcome="RETRY", http_status=503, reason="503", response_excerpt="<html> busy </html>")
+    start(service_client, d)
+    excerpt = '{"header":{"status":"succ"},"message":{"ack_status":"ACK","correlation_id":"c-9"}}'
+    result(service_client, d, outcome="ACCEPTED", http_status=200, reason="ok",
+           ack={"ack_status": "ACK", "status": "succ", "correlation_id": "c-9"}, response_excerpt=excerpt)
+
+    body = client_for(users[Role.READ_ONLY]).get(f"/api/v1/deliveries/{d}/").json()
+    assert [a["response_excerpt"] for a in body["attempts"]] == ["<html> busy </html>", excerpt]
+    assert [a["http_status"] for a in body["attempts"]] == [503, 200]
+    assert body["ack"]["correlation_id"] == "c-9"
+    # The list stays light: no attempts, no ack.
+    listed = client_for(users[Role.READ_ONLY]).get("/api/v1/deliveries/", {"batch": str(loading.pk)}).json()["results"][0]
+    assert "attempts" not in listed and "ack" not in listed
+
+
+def test_an_attempt_without_an_answer_shows_no_excerpt(service_client, loading, destination, client_for, users):
+    d = store(service_client, loading, packed(loading, n=1), destination).json()[0]["id"]
+    start(service_client, d)
+    result(service_client, d, outcome="RETRY", final=True, error_code="ECONNREFUSED", reason="Could not reach")
+    body = client_for(users[Role.READ_ONLY]).get(f"/api/v1/deliveries/{d}/").json()
+    assert body["attempts"][0]["response_excerpt"] is None and body["ack"] is None

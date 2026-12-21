@@ -2201,6 +2201,11 @@ components:
           nullable: true
         reason:
           type: string
+        response_excerpt:
+          type: string
+          nullable: true
+          description: 'What NSIPA Registry answered: at most a few KB, no signature,
+            no personal fields'
       required:
       - at
       - duration_ms
@@ -2301,7 +2306,12 @@ components:
           items:
             $ref: '#/components/schemas/DeliveryAttempt'
           readOnly: true
+        ack:
+          readOnly: true
+          nullable: true
+          description: The acknowledgement fields, redacted
       required:
+      - ack
       - attempt_count
       - attempts
       - batch
@@ -2458,6 +2468,10 @@ components:
           type: object
           additionalProperties: {}
           nullable: true
+        response_excerpt:
+          type: string
+          nullable: true
+          description: The answer's body, redacted by the jobs engine
       required:
       - outcome
     InternalBatch:

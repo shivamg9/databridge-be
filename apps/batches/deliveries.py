@@ -120,7 +120,8 @@ def attempt_start(delivery_id) -> NsrDelivery:
 
 
 def attempt_result(delivery_id, *, outcome: str, final: bool = False, http_status=None, duration_ms=None,
-                   error_code: str = "", reason: str = "", ack: dict | None = None) -> NsrDelivery:
+                   error_code: str = "", reason: str = "", ack: dict | None = None,
+                   response_excerpt: str | None = None) -> NsrDelivery:
     """The answer to the attempt in progress. RETRY puts the delivery back to PENDING unless final (retries used
     up), which makes it DELIVERY_FAILED."""
     if outcome not in OUTCOMES:
@@ -135,7 +136,9 @@ def attempt_result(delivery_id, *, outcome: str, final: bool = False, http_statu
         now = timezone.now()
         d.attempts = [*d.attempts, {"n": d.attempt_count, "at": now.isoformat(), "outcome": outcome,
                                     "http_status": http_status, "duration_ms": duration_ms,
-                                    "error_code": error_code or None, "reason": reason[:300]}]
+                                    "error_code": error_code or None, "reason": reason[:300],
+                                    # redacted by the jobs engine (no signature, no personal fields)
+                                    "response_excerpt": (response_excerpt or "")[:settings.RESPONSE_EXCERPT_MAX_CHARS] or None}]
         d.status = status
         d.last_reason = reason[:1000]
         if ack:
@@ -238,3 +241,27 @@ def mark_received(delivery_id, user, *, note: str, correlation_id: str = "") -> 
               detail={"batch": str(d.batch_id), "message_id": d.message_id, "note": note, "correlation_id": d.correlation_id})
     started, msg = _trigger_retry(d, run_id, {"batch_id": str(d.batch_id), "delivery_id": str(d.pk)}, actor)
     return NsrDelivery.objects.get(pk=d.pk), started, msg
+
+
+CLOSED_NOT_SENT = "CLOSED_NOT_SENT"
+
+
+def close_not_sent(delivery_id, user, *, note: str) -> NsrDelivery:
+    """A person closes a delivery awaiting confirmation as not sent (for example test data sent only to a local
+    stub). It becomes "Not sent" with the person's check recorded, is never sent again automatically, and its
+    households are NOT_SENT. Only CONFIRMATION_PENDING deliveries; a note is required; audited."""
+    note = _note(note)
+    with transaction.atomic():
+        d = _locked(delivery_id)
+        if d.status != D.CONFIRMATION_PENDING:
+            raise Conflict(f"Only a delivery awaiting confirmation can be closed as not sent (this one is {d.get_status_display()}).",
+                           code="not_pending")
+        d.status = D.DELIVERY_FAILED
+        d.reconciliation = {"at": timezone.now().isoformat(), "by": user.email, "outcome": CLOSED_NOT_SENT, "note": note}
+        d.last_reason = f"Closed as not sent by {user.email}: {note}"[:1000]
+        d.save()
+        NsrDeliveryHousehold.objects.filter(delivery=d).update(status=H.NOT_SENT, reason=d.last_reason, updated_at=timezone.now())
+        _event(d.batch_id, user.email, f"Message {d.seq} closed as not sent: {note}", delivery_id=str(d.pk))
+        audit("NSR_CLOSED_NOT_SENT", actor=user, target_type="delivery", target_id=str(d.pk),
+              detail={"batch": str(d.batch_id), "message_id": d.message_id, "note": note})
+    return NsrDelivery.objects.get(pk=d.pk)

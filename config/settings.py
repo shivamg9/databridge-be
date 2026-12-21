@@ -135,6 +135,8 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = env_int("DATA_UPLOAD_MAX_MEMORY_SIZE", 2621440)
 # Airflow REST API (Airflow 3: a JWT from POST /auth/token, then /api/v2).
 # Rows read per database round trip when the batch hash is computed.
 BATCH_HASH_CHUNK_ROWS = env_int("BATCH_HASH_CHUNK_ROWS", 2000)
+# Longest destination answer excerpt stored with a send attempt (the jobs engine redacts and sizes it first).
+RESPONSE_EXCERPT_MAX_CHARS = env_int("RESPONSE_EXCERPT_MAX_CHARS", 4096)
 
 # Most corrections listed for one batch chain on the batch page.
 CORRECTIONS_MAX_BATCHES = env_int("CORRECTIONS_MAX_BATCHES", 100)

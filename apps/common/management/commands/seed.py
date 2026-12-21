@@ -149,6 +149,7 @@ class Command(BaseCommand):
                     "retry_max_seconds": env_int("NSIPA_REGISTRY_RETRY_MAX_SECONDS", 60),
                     "send_idempotency_header": env_bool("NSIPA_REGISTRY_SEND_IDEMPOTENCY_HEADER", True),
                     "send_client_headers": env_bool("NSIPA_REGISTRY_SEND_CLIENT_HEADERS", True),
+                    "response_excerpt_bytes": env_int("NSIPA_REGISTRY_RESPONSE_EXCERPT_BYTES", 2048),
                     "airflow_pool": env("NSIPA_REGISTRY_AIRFLOW_POOL", "nsipa_registry"),
                     "pool_slots": env_int("NSIPA_REGISTRY_POOL_SLOTS", 4),
                 },

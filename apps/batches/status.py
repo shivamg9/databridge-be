@@ -37,7 +37,7 @@ TRANSITIONS: dict[str, frozenset[str]] = {
     S.LANDED: frozenset({S.TRANSFORMED, S.STOPPED}),
     S.TRANSFORMED: frozenset({S.PENDING_APPROVAL}),
     S.PENDING_APPROVAL: frozenset({S.APPROVED, S.REJECTED}),
-    S.APPROVED: frozenset({S.LOADING}),
+    S.APPROVED: frozenset({S.LOADING, S.STOPPED}),  # STOPPED: withdrawn before any load, Platform Admin only
     S.REJECTED: frozenset(),  # corrected at the source and uploaded again as a new batch
     S.LOADING: frozenset({S.ACKNOWLEDGED, S.PARTIALLY_LOADED, S.STOPPED}),
     S.ACKNOWLEDGED: frozenset({S.LOADED, S.PARTIALLY_LOADED, S.RECONCILED}),
@@ -49,6 +49,10 @@ TRANSITIONS: dict[str, frozenset[str]] = {
 
 # Decisions only a person may make, never the jobs engine. Maker-checker applies to them.
 HUMAN_DECISIONS = frozenset({S.APPROVED, S.REJECTED})
+
+# Changes only a Platform Admin may make, always with a reason: an approved batch that was never loaded can be
+# withdrawn (for example test data that must not reach a real destination). Nothing has been sent at that point.
+ADMIN_ONLY = frozenset({(S.APPROVED, S.STOPPED)})
 
 
 def is_allowed(current: str, target: str) -> bool:
@@ -108,6 +112,13 @@ def transition(
             return TransitionResult(batch=batch, changed=False, from_status=current)
         if not is_allowed(current, to):
             raise Conflict(f"A batch cannot go from {current} to {to}.", code="status_not_allowed")
+        if (current, to) in ADMIN_ONLY:
+            from apps.accounts.roles import Role
+
+            if not actor.is_person or actor.user.role != Role.PLATFORM_ADMIN:
+                raise PermissionDenied(f"Only a Platform Admin can move a batch from {current} to {to}.", code="admin_required")
+            if not reason.strip():
+                raise Conflict("A reason is required.", code="reason_required")
         if to in HUMAN_DECISIONS:
             if not actor.is_person:
                 raise PermissionDenied("Only a person can approve or reject a batch.", code="person_required")

@@ -105,6 +105,8 @@ def purge_files(limit: int, now=None) -> list[str]:
 
 
 def _retriable(d: NsrDelivery) -> bool:
+    if (d.reconciliation or {}).get("outcome") == "CLOSED_NOT_SENT":  # a person closed it: never automatic
+        return False
     if d.attempt_count == d.retry_budget_from:  # closed before it was attempted (since it was last queued)
         return True
     last = (d.attempts or [{}])[-1]
